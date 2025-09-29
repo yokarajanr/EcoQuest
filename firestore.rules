@@ -1,0 +1,43 @@
+// Firestore Security Rules for EcoLearn App
+// Copy these rules to your Firebase Console -> Firestore Database -> Rules
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Allow users to read and write their own user document
+    // Also allow teachers to update student eco points when approving submissions
+    match /users/{userId} {
+      allow read, write, create: if request.auth != null && request.auth.uid == userId;
+      allow update: if request.auth != null && (
+        request.auth.uid == userId || 
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['totalEcoPoints', 'lastEcoPointsUpdate']))
+      );
+    }
+    
+    // Allow authenticated users to read all classrooms
+    match /classrooms/{classroomId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null; // Teachers can create/update classrooms
+      
+      // Allow authenticated users to read assignments in any classroom
+      match /assignments/{assignmentId} {
+        allow read: if request.auth != null;
+        allow write: if request.auth != null; // Teachers can create assignments
+      }
+    }
+    
+    // Allow users to read/write submissions
+    match /submissions/{submissionId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null;
+      allow create: if request.auth != null && request.auth.uid == resource.data.studentId;
+      allow update: if request.auth != null; // Allow teachers to approve/reject
+    }
+    
+    // Allow reading of any document for authenticated users (temporary for development)
+    match /{document=**} {
+      allow read: if request.auth != null;
+    }
+  }
+}
